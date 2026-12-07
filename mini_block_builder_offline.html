@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Block Builder</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#101b2a;color:#eef5ff;font-family:Arial,sans-serif}
+body{display:flex;justify-content:center;padding:8px}
+main{width:min(100%,380px);text-align:center}
+h1{font-size:21px;margin:4px 0;color:#79c6ff}
+p{font-size:12px;color:#b8c9dc;margin:5px}
+canvas{display:block;width:100%;height:auto;background:#6dbb55;border:2px solid #315b78;border-radius:7px;image-rendering:pixelated;touch-action:none}
+#status{font-size:13px;min-height:18px;color:#bfe0ff;margin:6px}
+.bar{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:7px 0}
+button{background:#1b3a59;color:#fff;border:1px solid #5483ac;border-radius:7px;padding:9px 12px;font-size:14px;min-height:38px}
+button:active{background:#2b6393}
+button.selected{background:#176c9f;border-color:#8bd2ff}
+.pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px;justify-content:center;margin:7px auto}
+.pad button{font-size:18px;padding:6px}
+.small{font-size:10px;color:#90a7c1}
+</style>
+</head>
+<body>
+<main>
+<h1>MINI BLOCK BUILDER</h1>
+<p>A tiny offline block-building world</p>
+<canvas id="world" width="320" height="320"></canvas>
+<div id="status">Explore, collect blocks and build!</div>
+<div class="bar" id="tools">
+<button data-tool="grass" class="selected">Grass</button>
+<button data-tool="dirt">Dirt</button>
+<button data-tool="stone">Stone</button>
+<button data-tool="wood">Wood</button>
+<button data-tool="leaves">Leaves</button>
+</div>
+<div class="bar">
+<button id="mode">Mode: Build</button>
+<button id="save">Save world</button>
+<button id="reset">New world</button>
+</div>
+<div class="pad">
+<div></div><button data-move="up">▲</button><div></div>
+<button data-move="left">◀</button><button id="act">●</button><button data-move="right">▶</button>
+<div></div><button data-move="down">▼</button><div></div>
+</div>
+<p class="small">Keypad: 2/4/6/8 move · 5 place or mine · B switches Build/Mine</p>
+<p class="small">Tap a nearby tile to place or mine it. Your world stays on this device when saved.</p>
+</main>
+<script>
+(function(){
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const W=10,H=10,T=32;
+const colors={grass:'#68b94f',dirt:'#9a653b',stone:'#858e99',wood:'#9b6839',leaves:'#318b45',water:'#3b9bd5'};
+let map=[],player={x:4,y:4},tool='grass',mode='build',inventory={grass:20,dirt:20,stone:20,wood:10,leaves:10};
+const status=document.getElementById('status');
+function makeWorld(){
+ map=[];
+ for(let y=0;y<H;y++){let row=[];for(let x=0;x<W;x++){let v='grass';if((x*7+y*3)%11===0)v='stone';if((x*5+y*2)%13===0)v='dirt';if((x===1&&y===1)||(x===8&&y===7)){v='wood'}row.push(v)}map.push(row)}
+ map[1][2]='leaves';map[1][3]='leaves';map[2][2]='leaves';map[7][8]='leaves';map[6][8]='leaves';
+ player={x:4,y:4};inventory={grass:20,dirt:20,stone:20,wood:10,leaves:10};mode='build';updateMode();draw();say('New world created. Have fun building!');
+}
+function say(t){status.textContent=t}
+function draw(){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  let v=map[y][x];ctx.fillStyle=colors[v]||colors.grass;ctx.fillRect(x*T,y*T,T,T);
+  ctx.strokeStyle='rgba(0,0,0,.16)';ctx.strokeRect(x*T+.5,y*T+.5,T-1,T-1);
+  if(v==='grass'){ctx.fillStyle='rgba(255,255,255,.10)';ctx.fillRect(x*T+4,y*T+5,5,3)}
+  if(v==='stone'){ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(x*T+7,y*T+8,7,4);ctx.fillRect(x*T+20,y*T+21,5,3)}
+  if(v==='wood'){ctx.fillStyle='#704522';ctx.fillRect(x*T+13,y*T+2,6,T-4);ctx.fillStyle='#c18b50';ctx.fillRect(x*T+15,y*T+3,2,T-6)}
+  if(v==='leaves'){ctx.fillStyle='rgba(190,255,160,.25)';ctx.fillRect(x*T+5,y*T+6,8,7);ctx.fillRect(x*T+19,y*T+18,7,8)}
+ }
+ let px=player.x*T,py=player.y*T;
+ ctx.fillStyle='#f3c28b';ctx.fillRect(px+9,py+5,14,12);
+ ctx.fillStyle='#315d9a';ctx.fillRect(px+8,py+17,16,11);
+ ctx.fillStyle='#172b42';ctx.fillRect(px+11,py+9,3,3);ctx.fillRect(px+18,py+9,3,3);
+}
+function near(x,y){return Math.abs(x-player.x)<=1&&Math.abs(y-player.y)<=1}
+function action(x=player.x,y=player.y){
+ if(!near(x,y)){say('That block is too far away. Move closer!');return}
+ if(x===player.x&&y===player.y){say('Choose a nearby block to change.');return}
+ if(mode==='mine'){
+  let old=map[y][x];inventory[old]=(inventory[old]||0)+1;map[y][x]='grass';say('Mined '+old+'. You collected 1 block.'); 
+ }else{
+  if((inventory[tool]||0)<=0){say('No '+tool+' blocks left. Mine some first!');return}
+  map[y][x]=tool;inventory[tool]--;say('Placed '+tool+'. '+inventory[tool]+' left.');
+ }
+ draw();
+}
+function move(d){
+ let dx=0,dy=0;if(d==='up')dy=-1;if(d==='down')dy=1;if(d==='left')dx=-1;if(d==='right')dx=1;
+ player.x=Math.max(0,Math.min(W-1,player.x+dx));player.y=Math.max(0,Math.min(H-1,player.y+dy));draw();
+}
+function updateMode(){document.getElementById('mode').textContent='Mode: '+(mode==='build'?'Build':'Mine');}
+document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('selected',x===b));say('Selected '+tool+'. Inventory: '+(inventory[tool]||0));}));
+document.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));
+document.getElementById('mode').addEventListener('click',()=>{mode=mode==='build'?'mine':'build';updateMode();say(mode==='build'?'Build mode: choose a block and place it.':'Mine mode: tap a nearby block to collect it.');});
+document.getElementById('act').addEventListener('click',()=>action());
+document.getElementById('save').addEventListener('click',()=>{try{localStorage.setItem('miniBlockBuilderWorld',JSON.stringify({map,player,inventory,tool,mode}));say('World saved on this device!');}catch(e){say('This browser does not allow local saving. You can still play.');}});
+document.getElementById('reset').addEventListener('click',()=>{if(confirm('Start a new world? This replaces the current world.'))makeWorld();});
+canvas.addEventListener('click',e=>{let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height);action(x,y)});
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase(),d=({'2':'up','arrowup':'up','8':'down','arrowdown':'down','4':'left','arrowleft':'left','6':'right','arrowright':'right'})[k];if(d){e.preventDefault();move(d)}if(k==='5'){action()}if(k==='b'){mode=mode==='build'?'mine':'build';updateMode()}});
+try{let s=JSON.parse(localStorage.getItem('miniBlockBuilderWorld')||'null');if(s&&s.map&&s.map.length===H){map=s.map;player=s.player||player;inventory=s.inventory||inventory;tool=s.tool||tool;mode=s.mode||mode;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool));updateMode();say('Welcome back! Your saved world loaded.');}else makeWorld()}catch(e){makeWorld()}
+draw();
+})();
+</script>
+</body>
+</html>
