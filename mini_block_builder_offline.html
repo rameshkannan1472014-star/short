@@ -3,39 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Mini Block Builder</title>
+<title>Mini 3D Block World</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#101b2a;color:#eef5ff;font-family:Arial,sans-serif}
-body{display:flex;justify-content:center;padding:8px}
-main{width:min(100%,380px);text-align:center}
-h1{font-size:21px;margin:4px 0;color:#79c6ff}
-p{font-size:12px;color:#b8c9dc;margin:5px}
-canvas{display:block;width:100%;height:auto;background:#6dbb55;border:2px solid #315b78;border-radius:7px;image-rendering:pixelated;touch-action:none}
-#status{font-size:13px;min-height:18px;color:#bfe0ff;margin:6px}
-.bar{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:7px 0}
-button{background:#1b3a59;color:#fff;border:1px solid #5483ac;border-radius:7px;padding:9px 12px;font-size:14px;min-height:38px}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;min-height:100%;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif}
+body{text-align:center;padding:3px}
+main{width:100%;max-width:240px;margin:0 auto}
+h1{font-size:17px;line-height:20px;color:#79c6ff;margin:2px 0}
+p{font-size:10px;color:#b8c9dc;margin:3px 0}
+canvas{display:block;width:100%;height:auto;background:#8acbdf;border:1px solid #315b78;touch-action:manipulation}
+#status{font-size:11px;line-height:14px;min-height:14px;color:#bfe0ff;margin:3px}
+.bar{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
+button{background:#1b3a59;color:#fff;border:1px solid #5483ac;border-radius:5px;padding:5px 8px;font-size:11px;min-height:29px}
 button:active{background:#2b6393}
-button.selected{background:#176c9f;border-color:#8bd2ff}
-.pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px;justify-content:center;margin:7px auto}
-.pad button{font-size:18px;padding:6px}
-.small{font-size:10px;color:#90a7c1}
+.pad{display:grid;grid-template-columns:repeat(3,38px);gap:3px;justify-content:center;margin:4px auto}
+.pad button{font-size:16px;padding:3px}
+.small{font-size:9px;line-height:12px;color:#90a7c1}
 </style>
 </head>
 <body>
 <main>
-<h1>MINI BLOCK BUILDER</h1>
-<p>A tiny offline block-building world</p>
-<canvas id="world" width="320" height="320"></canvas>
-<div id="status">Explore, collect blocks and build!</div>
-<div class="bar" id="tools">
-<button data-tool="grass" class="selected">Grass</button>
-<button data-tool="dirt">Dirt</button>
-<button data-tool="stone">Stone</button>
-<button data-tool="wood">Wood</button>
-<button data-tool="leaves">Leaves</button>
+<h1>MINI 3D BLOCK WORLD</h1>
+<p>Endless block building · offline · keypad friendly</p>
+<canvas id="world" width="220" height="174"></canvas>
+<div id="status">Loading your block world…</div>
+<div class="bar">
+<button id="add">+ Add block (5)</button>
+<button id="color">Change colour (1)</button>
+<button id="remove">Remove (0)</button>
 </div>
 <div class="bar">
-<button id="mode">Mode: Build</button>
 <button id="save">Save world</button>
 <button id="reset">New world</button>
 </div>
@@ -44,64 +41,137 @@ button.selected{background:#176c9f;border-color:#8bd2ff}
 <button data-move="left">◀</button><button id="act">●</button><button data-move="right">▶</button>
 <div></div><button data-move="down">▼</button><div></div>
 </div>
-<p class="small">Keypad: 2/4/6/8 move · 5 place or mine · B switches Build/Mine</p>
-<p class="small">Tap a nearby tile to place or mine it. Your world stays on this device when saved.</p>
+<p class="small">Move: 2/4/6/8 · Add: 5 · Change selected block colour: 1 · Remove: 0</p>
+<p class="small">Tap a tile to select it. Blocks are unlimited. Save stores your world on this phone.</p>
 </main>
 <script>
 (function(){
-const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
-const W=10,H=10,T=32;
-const colors={grass:'#68b94f',dirt:'#9a653b',stone:'#858e99',wood:'#9b6839',leaves:'#318b45',water:'#3b9bd5'};
-let map=[],player={x:4,y:4},tool='grass',mode='build',inventory={grass:20,dirt:20,stone:20,wood:10,leaves:10};
-const status=document.getElementById('status');
-function makeWorld(){
- map=[];
- for(let y=0;y<H;y++){let row=[];for(let x=0;x<W;x++){let v='grass';if((x*7+y*3)%11===0)v='stone';if((x*5+y*2)%13===0)v='dirt';if((x===1&&y===1)||(x===8&&y===7)){v='wood'}row.push(v)}map.push(row)}
- map[1][2]='leaves';map[1][3]='leaves';map[2][2]='leaves';map[7][8]='leaves';map[6][8]='leaves';
- player={x:4,y:4};inventory={grass:20,dirt:20,stone:20,wood:10,leaves:10};mode='build';updateMode();draw();say('New world created. Have fun building!');
+var canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+var status=document.getElementById('status');
+var colors=[
+ {name:'Grass',top:'#69c64e',left:'#3d9137',right:'#4eaa40'},
+ {name:'Stone',top:'#b5bec8',left:'#737e8a',right:'#929da9'},
+ {name:'Dirt',top:'#b77a48',left:'#80502e',right:'#9a6138'},
+ {name:'Gold',top:'#ffe16a',left:'#c38b22',right:'#e0b43a'},
+ {name:'Diamond',top:'#68e7ef',left:'#2696ad',right:'#40bfd0'},
+ {name:'Ruby',top:'#ff7183',left:'#a82e4a',right:'#d64a61'},
+ {name:'Wood',top:'#c58a4c',left:'#80502c',right:'#a86c37'},
+ {name:'Purple',top:'#c39aff',left:'#7650aa',right:'#9870cf'}
+];
+var world={},cursor={x:0,y:0},selectedColor=0,dirty=false;
+var TW=24,TH=12,BH=10,ORIGIN_X=110,ORIGIN_Y=27;
+function key(x,y){return x+','+y;}
+function getStack(x,y){var k=key(x,y);if(!world[k])world[k]=[0];return world[k];}
+function say(s){status.innerHTML=s;}
+function project(x,y){return {x:ORIGIN_X+(x-y)*TW/2,y:ORIGIN_Y+(x+y)*TH/2};}
+function poly(points,fill,stroke){
+ ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+ for(var i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+ ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+ if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=0.7;ctx.stroke();}
 }
-function say(t){status.textContent=t}
+function drawCube(x,y,z,colorIndex,outline){
+ var p=project(x,y),top=p.y-z*BH,halfW=TW/2,halfH=TH/2,c=colors[colorIndex%colors.length];
+ poly([[p.x,top],[p.x+halfW,top+halfH],[p.x,top+TH],[p.x-halfW,top+halfH]],c.top,'rgba(0,0,0,.25)');
+ poly([[p.x-halfW,top+halfH],[p.x,top+TH],[p.x,top+TH+BH],[p.x-halfW,top+halfH+BH]],c.left,'rgba(0,0,0,.25)');
+ poly([[p.x,top+TH],[p.x+halfW,top+halfH],[p.x+halfW,top+halfH+BH],[p.x,top+TH+BH]],c.right,'rgba(0,0,0,.25)');
+ if(outline){
+  ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(p.x+halfW,top+halfH);ctx.lineTo(p.x,top+TH);ctx.lineTo(p.x-halfW,top+halfH);ctx.closePath();
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+ }
+}
 function draw(){
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  let v=map[y][x];ctx.fillStyle=colors[v]||colors.grass;ctx.fillRect(x*T,y*T,T,T);
-  ctx.strokeStyle='rgba(0,0,0,.16)';ctx.strokeRect(x*T+.5,y*T+.5,T-1,T-1);
-  if(v==='grass'){ctx.fillStyle='rgba(255,255,255,.10)';ctx.fillRect(x*T+4,y*T+5,5,3)}
-  if(v==='stone'){ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(x*T+7,y*T+8,7,4);ctx.fillRect(x*T+20,y*T+21,5,3)}
-  if(v==='wood'){ctx.fillStyle='#704522';ctx.fillRect(x*T+13,y*T+2,6,T-4);ctx.fillStyle='#c18b50';ctx.fillRect(x*T+15,y*T+3,2,T-6)}
-  if(v==='leaves'){ctx.fillStyle='rgba(190,255,160,.25)';ctx.fillRect(x*T+5,y*T+6,8,7);ctx.fillRect(x*T+19,y*T+18,7,8)}
+ ctx.fillStyle='#8acbdf';ctx.fillRect(0,0,220,174);
+ ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(190,18,13,0,Math.PI*2);ctx.fill();
+ var list=[],x,y,k;
+ for(y=cursor.y-4;y<=cursor.y+4;y++)for(x=cursor.x-4;x<=cursor.x+4;x++)list.push({x:x,y:y,d:x+y});
+ list.sort(function(a,b){return a.d-b.d||a.x-b.x;});
+ for(var i=0;i<list.length;i++){
+  x=list[i].x;y=list[i].y;k=key(x,y);
+  var stack=world[k]||[0];
+  if(!world[k])drawCube(x,y,0,0,false);
+  else for(var z=0;z<stack.length;z++)drawCube(x,y,z,stack[z],false);
+  if(x===cursor.x&&y===cursor.y){
+   var p=project(x,y),top=p.y-(stack.length-1)*BH;
+   ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(p.x+TW/2,top+TH/2);ctx.lineTo(p.x,top+TH);ctx.lineTo(p.x-TW/2,top+TH/2);ctx.closePath();
+   ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+  }
  }
- let px=player.x*T,py=player.y*T;
- ctx.fillStyle='#f3c28b';ctx.fillRect(px+9,py+5,14,12);
- ctx.fillStyle='#315d9a';ctx.fillRect(px+8,py+17,16,11);
- ctx.fillStyle='#172b42';ctx.fillRect(px+11,py+9,3,3);ctx.fillRect(px+18,py+9,3,3);
+ var st=getStack(cursor.x,cursor.y);
+ say('Selected: '+colors[st[st.length-1]%colors.length].name+' block · Height '+st.length);
 }
-function near(x,y){return Math.abs(x-player.x)<=1&&Math.abs(y-player.y)<=1}
-function action(x=player.x,y=player.y){
- if(!near(x,y)){say('That block is too far away. Move closer!');return}
- if(x===player.x&&y===player.y){say('Choose a nearby block to change.');return}
- if(mode==='mine'){
-  let old=map[y][x];inventory[old]=(inventory[old]||0)+1;map[y][x]='grass';say('Mined '+old+'. You collected 1 block.'); 
- }else{
-  if((inventory[tool]||0)<=0){say('No '+tool+' blocks left. Mine some first!');return}
-  map[y][x]=tool;inventory[tool]--;say('Placed '+tool+'. '+inventory[tool]+' left.');
- }
- draw();
+function addBlock(){
+ var st=getStack(cursor.x,cursor.y);
+ if(st.length>=20){say('This stack is at its safe height limit. Move to another tile!');return;}
+ st.push(selectedColor);dirty=true;draw();
+}
+function changeColor(){
+ var st=getStack(cursor.x,cursor.y),last=st.length-1;
+ st[last]=(st[last]+1)%colors.length;selectedColor=st[last];dirty=true;draw();
+ say('Block colour changed to '+colors[selectedColor].name+'.');
+}
+function removeBlock(){
+ var st=getStack(cursor.x,cursor.y);
+ if(st.length>1){st.pop();dirty=true;draw();}
+ else {delete world[key(cursor.x,cursor.y)];dirty=true;draw();}
+ say('Removed the top block.');
 }
 function move(d){
- let dx=0,dy=0;if(d==='up')dy=-1;if(d==='down')dy=1;if(d==='left')dx=-1;if(d==='right')dx=1;
- player.x=Math.max(0,Math.min(W-1,player.x+dx));player.y=Math.max(0,Math.min(H-1,player.y+dy));draw();
+ if(d==='up')cursor.y--;
+ if(d==='down')cursor.y++;
+ if(d==='left')cursor.x--;
+ if(d==='right')cursor.x++;
+ draw();
 }
-function updateMode(){document.getElementById('mode').textContent='Mode: '+(mode==='build'?'Build':'Mine');}
-document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('selected',x===b));say('Selected '+tool+'. Inventory: '+(inventory[tool]||0));}));
-document.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));
-document.getElementById('mode').addEventListener('click',()=>{mode=mode==='build'?'mine':'build';updateMode();say(mode==='build'?'Build mode: choose a block and place it.':'Mine mode: tap a nearby block to collect it.');});
-document.getElementById('act').addEventListener('click',()=>action());
-document.getElementById('save').addEventListener('click',()=>{try{localStorage.setItem('miniBlockBuilderWorld',JSON.stringify({map,player,inventory,tool,mode}));say('World saved on this device!');}catch(e){say('This browser does not allow local saving. You can still play.');}});
-document.getElementById('reset').addEventListener('click',()=>{if(confirm('Start a new world? This replaces the current world.'))makeWorld();});
-canvas.addEventListener('click',e=>{let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height);action(x,y)});
-document.addEventListener('keydown',e=>{let k=e.key.toLowerCase(),d=({'2':'up','arrowup':'up','8':'down','arrowdown':'down','4':'left','arrowleft':'left','6':'right','arrowright':'right'})[k];if(d){e.preventDefault();move(d)}if(k==='5'){action()}if(k==='b'){mode=mode==='build'?'mine':'build';updateMode()}});
-try{let s=JSON.parse(localStorage.getItem('miniBlockBuilderWorld')||'null');if(s&&s.map&&s.map.length===H){map=s.map;player=s.player||player;inventory=s.inventory||inventory;tool=s.tool||tool;mode=s.mode||mode;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool));updateMode();say('Welcome back! Your saved world loaded.');}else makeWorld()}catch(e){makeWorld()}
-draw();
+function save(){
+ try{localStorage.setItem('mini3DBlockWorld',JSON.stringify({world:world,cursor:cursor,selectedColor:selectedColor}));dirty=false;say('World saved on this phone!');}
+ catch(e){say('This browser could not save. Keep playing while this page stays open.');}
+}
+function load(){
+ try{
+  var raw=localStorage.getItem('mini3DBlockWorld');
+  if(raw){var data=JSON.parse(raw);if(data&&data.world){world=data.world;cursor=data.cursor||cursor;selectedColor=data.selectedColor||0;say('Your saved world loaded.');return;}}
+ }catch(e){}
+ world={};say('New endless world. Add blocks anywhere!');
+}
+function reset(){
+ if(window.confirm('Start a new world? Your saved world will be replaced when you save.')){
+  world={};cursor={x:0,y:0};selectedColor=0;dirty=true;draw();say('New world ready. Unlimited blocks!');
+ }
+}
+document.getElementById('add').addEventListener('click',addBlock,false);
+document.getElementById('color').addEventListener('click',changeColor,false);
+document.getElementById('remove').addEventListener('click',removeBlock,false);
+document.getElementById('act').addEventListener('click',addBlock,false);
+document.getElementById('save').addEventListener('click',save,false);
+document.getElementById('reset').addEventListener('click',reset,false);
+var moves=document.querySelectorAll('[data-move]');
+for(var i=0;i<moves.length;i++)moves[i].addEventListener('click',(function(b){return function(){move(b.getAttribute('data-move'));};})(moves[i]),false);
+canvas.addEventListener('click',function(e){
+ var r=canvas.getBoundingClientRect();
+ var sx=(e.clientX-r.left)*canvas.width/r.width;
+ var sy=(e.clientY-r.top)*canvas.height/r.height;
+ var best=999999,bx=cursor.x,by=cursor.y;
+ for(var yy=cursor.y-4;yy<=cursor.y+4;yy++)for(var xx=cursor.x-4;xx<=cursor.x+4;xx++){
+  var p=project(xx,yy),dx=sx-p.x,dy=sy-(p.y-(getStack(xx,yy).length-1)*BH+TH/2);
+  var dist=dx*dx+dy*dy*2;
+  if(dist<best){best=dist;bx=xx;by=yy;}
+ }
+ cursor={x:bx,y:by};draw();
+},false);
+document.addEventListener('keydown',function(e){
+ var k=e.key||'',code=e.keyCode||0,d=null;
+ if(k==='2'||code===50||k==='ArrowUp'||code===38)d='up';
+ else if(k==='8'||code===56||k==='ArrowDown'||code===40)d='down';
+ else if(k==='4'||code===52||k==='ArrowLeft'||code===37)d='left';
+ else if(k==='6'||code===54||k==='ArrowRight'||code===39)d='right';
+ if(d){if(e.preventDefault)e.preventDefault();move(d);return;}
+ if(k==='5'||code===53){if(e.preventDefault)e.preventDefault();addBlock();return;}
+ if(k==='1'||code===49){if(e.preventDefault)e.preventDefault();changeColor();return;}
+ if(k==='0'||code===48){if(e.preventDefault)e.preventDefault();removeBlock();return;}
+ if(k==='s'||k==='S'){save();}
+},false);
+load();draw();
 })();
 </script>
 </body>
