@@ -5,13 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Short Games Arcade</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:18px}
-main{width:min(100%,420px)}h1{color:#69b5ff;text-align:center}p{text-align:center;color:#b9c9dc}
-a{display:block;text-decoration:none;color:white;background:#153454;border:1px solid #3976a8;border-radius:12px;padding:18px;margin:12px 0;font-size:18px}
-small{display:block;color:#a9c2dc;font-size:12px;margin-top:6px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif;padding:14px}
+main{width:100%;max-width:360px;margin:18px auto}h1{color:#69b5ff;text-align:center;font-size:21px}p{text-align:center;color:#b9c9dc;font-size:13px}
+a{display:block;text-decoration:none;color:white;background:#153454;border:1px solid #3976a8;border-radius:10px;padding:14px;margin:10px 0;font-size:17px}
+small{display:block;color:#a9c2dc;font-size:11px;margin-top:5px}
+#status{font-size:12px;color:#9fd6ff;text-align:center;min-height:16px}
 </style>
 </head>
-<body><main><h1>SHORT GAMES ARCADE</h1><p>Choose a game</p>
-<a href="./snake_mini_offline.html">🐍 Snake Mini<small>Classic keypad snake game</small></a>
-<a href="./mini_block_builder_offline.html">🧱 Mini Block Builder<small>Explore, mine and place blocks</small></a>
-</main></body></html>
+<body><main><h1>SHORT GAMES ARCADE</h1><p>Open each game once while online so this phone can save it.</p>
+<a href="./snake_mini_offline.html">SNAKE MINI<small>Keypad: 2, 4, 6, 8</small></a>
+<a href="./mini_block_builder_offline.html">MINI BLOCK BUILDER<small>Build a little 2D world</small></a>
+<div id="status">Checking offline support…</div>
+</main>
+<script>
+(function(){
+ var status=document.getElementById('status');
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(function(){
+   status.innerHTML='Offline files are being saved. Keep this page open briefly.';
+  }).catch(function(){status.innerHTML='Automatic offline saving is unavailable in this browser.';});
+ }else{status.innerHTML='This browser does not support automatic offline saving.';}
+})();
+</script>
+</body></html>
