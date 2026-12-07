@@ -2,163 +2,191 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Mini 3D Block World</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mini 3D World</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;width:100%;min-height:100%;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif}
-body{text-align:center;padding:3px}
-main{width:100%;max-width:240px;margin:0 auto}
-h1{font-size:17px;line-height:20px;color:#79c6ff;margin:2px 0}
-p{font-size:10px;color:#b8c9dc;margin:3px 0}
-canvas{display:block;width:100%;height:auto;background:#8acbdf;border:1px solid #315b78;touch-action:manipulation}
-#status{font-size:11px;line-height:14px;min-height:14px;color:#bfe0ff;margin:3px}
-.bar{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
-button{background:#1b3a59;color:#fff;border:1px solid #5483ac;border-radius:5px;padding:5px 8px;font-size:11px;min-height:29px}
-button:active{background:#2b6393}
-.pad{display:grid;grid-template-columns:repeat(3,38px);gap:3px;justify-content:center;margin:4px auto}
-.pad button{font-size:16px;padding:3px}
-.small{font-size:9px;line-height:12px;color:#90a7c1}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#081421;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#78b9d3}
+#scene{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#topbar{position:absolute;left:0;top:2px;width:100%;text-align:center;pointer-events:none;text-shadow:1px 1px 2px #000}
+#title{font-size:13px;font-weight:bold;color:#fff}
+#status{font-size:10px;color:#fff;min-height:13px}
+#pad{position:absolute;top:34px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:38px 38px 38px;grid-template-rows:30px 30px;gap:3px;opacity:.94}
+button{background:rgba(9,28,46,.88);color:#fff;border:1px solid #9ac8e8;border-radius:6px;font-size:16px;min-width:34px;min-height:28px;padding:3px;touch-action: manipulation}
+button:active{background:#176c9f}
+#pad button{font-size:18px}
+#actions{position:absolute;bottom:5px;left:0;width:100%;display:flex;justify-content:center;gap:4px;flex-wrap:wrap;padding:0 3px}
+#actions button{font-size:10px;min-height:29px;padding:4px 7px}
+#help{position:absolute;bottom:39px;left:0;width:100%;text-align:center;font-size:9px;color:#fff;text-shadow:1px 1px 2px #000;pointer-events:none}
+#fs{position:absolute;right:4px;top:4px;font-size:10px;min-height:24px}
 </style>
 </head>
 <body>
-<main>
-<h1>MINI 3D BLOCK WORLD</h1>
-<p>Endless block building · offline · keypad friendly</p>
-<canvas id="world" width="220" height="174"></canvas>
-<div id="status">Loading your block world…</div>
-<div class="bar">
-<button id="add">+ Add block (5)</button>
-<button id="color">Change colour (1)</button>
-<button id="remove">Remove (0)</button>
-</div>
-<div class="bar">
-<button id="save">Save world</button>
-<button id="reset">New world</button>
-</div>
-<div class="pad">
+<div id="game">
+<canvas id="scene" width="240" height="320"></canvas>
+<div id="topbar"><div id="title">MINI 3D WORLD</div><div id="status">Loading your world…</div></div>
+<button id="fs">FULL</button>
+<div id="pad">
 <div></div><button data-move="up">▲</button><div></div>
-<button data-move="left">◀</button><button id="act">●</button><button data-move="right">▶</button>
-<div></div><button data-move="down">▼</button><div></div>
+<button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button>
 </div>
-<p class="small">Move: 2/4/6/8 · Add: 5 · Change selected block colour: 1 · Remove: 0</p>
-<p class="small">Tap a tile to select it. Blocks are unlimited. Save stores your world on this phone.</p>
-</main>
+<div id="help">Move with arrows or keypad 2, 4, 6, 8</div>
+<div id="actions">
+<button id="add">ADD (5)</button><button id="color">COLOUR (1)</button><button id="remove">REMOVE (0)</button><button id="save">SAVE</button>
+</div>
+</div>
 <script>
 (function(){
-var canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+var canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
 var status=document.getElementById('status');
-var colors=[
- {name:'Grass',top:'#69c64e',left:'#3d9137',right:'#4eaa40'},
- {name:'Stone',top:'#b5bec8',left:'#737e8a',right:'#929da9'},
- {name:'Dirt',top:'#b77a48',left:'#80502e',right:'#9a6138'},
- {name:'Gold',top:'#ffe16a',left:'#c38b22',right:'#e0b43a'},
- {name:'Diamond',top:'#68e7ef',left:'#2696ad',right:'#40bfd0'},
- {name:'Ruby',top:'#ff7183',left:'#a82e4a',right:'#d64a61'},
- {name:'Wood',top:'#c58a4c',left:'#80502c',right:'#a86c37'},
- {name:'Purple',top:'#c39aff',left:'#7650aa',right:'#9870cf'}
-];
-var world={},cursor={x:0,y:0},selectedColor=0,dirty=false;
-var TW=24,TH=12,BH=10,ORIGIN_X=110,ORIGIN_Y=27;
-function key(x,y){return x+','+y;}
-function getStack(x,y){var k=key(x,y);if(!world[k])world[k]=[0];return world[k];}
-function say(s){status.innerHTML=s;}
-function project(x,y){return {x:ORIGIN_X+(x-y)*TW/2,y:ORIGIN_Y+(x+y)*TH/2};}
-function poly(points,fill,stroke){
- ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
- for(var i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
- ctx.closePath();ctx.fillStyle=fill;ctx.fill();
- if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=0.7;ctx.stroke();}
-}
-function drawCube(x,y,z,colorIndex,outline){
- var p=project(x,y),top=p.y-z*BH,halfW=TW/2,halfH=TH/2,c=colors[colorIndex%colors.length];
- poly([[p.x,top],[p.x+halfW,top+halfH],[p.x,top+TH],[p.x-halfW,top+halfH]],c.top,'rgba(0,0,0,.25)');
- poly([[p.x-halfW,top+halfH],[p.x,top+TH],[p.x,top+TH+BH],[p.x-halfW,top+halfH+BH]],c.left,'rgba(0,0,0,.25)');
- poly([[p.x,top+TH],[p.x+halfW,top+halfH],[p.x+halfW,top+halfH+BH],[p.x,top+TH+BH]],c.right,'rgba(0,0,0,.25)');
- if(outline){
-  ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(p.x+halfW,top+halfH);ctx.lineTo(p.x,top+TH);ctx.lineTo(p.x-halfW,top+halfH);ctx.closePath();
-  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
- }
-}
-function draw(){
- ctx.fillStyle='#8acbdf';ctx.fillRect(0,0,220,174);
- ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(190,18,13,0,Math.PI*2);ctx.fill();
- var list=[],x,y,k;
- for(y=cursor.y-4;y<=cursor.y+4;y++)for(x=cursor.x-4;x<=cursor.x+4;x++)list.push({x:x,y:y,d:x+y});
- list.sort(function(a,b){return a.d-b.d||a.x-b.x;});
- for(var i=0;i<list.length;i++){
-  x=list[i].x;y=list[i].y;k=key(x,y);
-  var stack=world[k]||[0];
-  if(!world[k])drawCube(x,y,0,0,false);
-  else for(var z=0;z<stack.length;z++)drawCube(x,y,z,stack[z],false);
-  if(x===cursor.x&&y===cursor.y){
-   var p=project(x,y),top=p.y-(stack.length-1)*BH;
-   ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(p.x+TW/2,top+TH/2);ctx.lineTo(p.x,top+TH);ctx.lineTo(p.x-TW/2,top+TH/2);ctx.closePath();
-   ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+var worldSize=72,terrain=[],heightMap=[],trees=[],blocks={},seed=72532;
+var player={x:36,y:36},colorIndex=0,colors=['#65c84d','#a8b2bd','#b77b49','#f5d34f','#4de0e8','#ee637d','#bb8955','#b58be8'];
+var names=['Grass','Stone','Dirt','Gold','Diamond','Ruby','Wood','Purple'];
+var TW=24,TH=12,BH=8,scale=1,viewW=240,viewH=320,originX=120,originY=80;
+function rnd(x,y){var n=Math.sin(x*127.1+y*311.7+seed)*43758.5453;return n-Math.floor(n);}
+function noise(x,y){var a=Math.sin(x*.16+y*.09)*.22+Math.cos(x*.07-y*.13)*.2+Math.sin((x+y)*.035)*.24+rnd(Math.floor(x/5),Math.floor(y/5))*.34;return a;}
+function buildWorld(){
+ var x,y,n,h,riverX,lake;
+ for(y=0;y<worldSize;y++){
+  terrain[y]=[];heightMap[y]=[];
+  for(x=0;x<worldSize;x++){
+   n=noise(x,y);h=0;
+   if(n>.55)h=1;if(n>.69)h=2;if(n>.79)h=3;
+   var type='grass';
+   if(h>=2)type='mountain';
+   if(n<.19)type='sand';
+   // Winding river running through the generated landscape.
+   riverX=35+Math.sin(y*.105)*9+Math.sin(y*.037)*8;
+   if(Math.abs(x-riverX)<1.25){type='water';h=0;}
+   // Several natural lakes.
+   lake=(x-15)*(x-15)/25+(y-18)*(y-18)/18;
+   if(lake<1.15){type='water';h=0;}
+   lake=(x-54)*(x-54)/34+(y-51)*(y-51)/25;
+   if(lake<1.1){type='water';h=0;}
+   if(type==='grass'&&h===0&&rnd(x+44,y+18)>.91)type='flower';
+   terrain[y][x]=type;heightMap[y][x]=h;
+   if(type==='grass'&&h===0&&rnd(x,y)>.94&&!(x===36&&y===36))trees.push({x:x,y:y});
   }
  }
- var st=getStack(cursor.x,cursor.y);
- say('Selected: '+colors[st[st.length-1]%colors.length].name+' block · Height '+st.length);
+ // Keep a clear spawn area.
+ for(y=33;y<40;y++)for(x=33;x<40;x++){terrain[y][x]='grass';heightMap[y][x]=0;}
 }
-function addBlock(){
- var st=getStack(cursor.x,cursor.y);
- if(st.length>=20){say('This stack is at its safe height limit. Move to another tile!');return;}
- st.push(selectedColor);dirty=true;draw();
+function resize(){
+ var w=window.innerWidth||240,h=window.innerHeight||320;
+ canvas.width=w;canvas.height=h;viewW=w;viewH=h;
+ originX=w/2;originY=Math.max(88,Math.floor(h*.36));
 }
-function changeColor(){
- var st=getStack(cursor.x,cursor.y),last=st.length-1;
- st[last]=(st[last]+1)%colors.length;selectedColor=st[last];dirty=true;draw();
- say('Block colour changed to '+colors[selectedColor].name+'.');
+function project(x,y,z){
+ return {x:originX+(x-player.x-y+player.y)*TW/2,
+ y:originY+(x-player.x+y-player.y)*TH/2-z*BH};
 }
-function removeBlock(){
- var st=getStack(cursor.x,cursor.y);
- if(st.length>1){st.pop();dirty=true;draw();}
- else {delete world[key(cursor.x,cursor.y)];dirty=true;draw();}
- say('Removed the top block.');
+function diamond(p,fill,stroke){
+ ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+TW/2,p.y+TH/2);ctx.lineTo(p.x,p.y+TH);ctx.lineTo(p.x-TW/2,p.y+TH/2);ctx.closePath();
+ ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
 }
+function cube(x,y,z,c){
+ var p=project(x,y,z+1),top=c;
+ diamond(p,top,'rgba(0,0,0,.23)');
+ ctx.beginPath();ctx.moveTo(p.x-TW/2,p.y+TH/2);ctx.lineTo(p.x,p.y+TH);ctx.lineTo(p.x,p.y+TH+BH);ctx.lineTo(p.x-TW/2,p.y+TH/2+BH);ctx.closePath();ctx.fillStyle='#397f34';ctx.fill();
+ ctx.beginPath();ctx.moveTo(p.x,p.y+TH);ctx.lineTo(p.x+TW/2,p.y+TH/2);ctx.lineTo(p.x+TW/2,p.y+TH/2+BH);ctx.lineTo(p.x,p.y+TH+BH);ctx.closePath();ctx.fillStyle='#4c9a3e';ctx.fill();
+}
+function drawTree(x,y){
+ var z=heightMap[y][x],p=project(x,y,z);
+ ctx.fillStyle='#704522';ctx.fillRect(p.x-2,p.y-10,4,13);
+ ctx.fillStyle='#267d37';ctx.beginPath();ctx.arc(p.x,p.y-15,8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#399d49';ctx.beginPath();ctx.arc(p.x-4,p.y-18,5,0,Math.PI*2);ctx.fill();
+}
+function drawPlayer(){
+ // Front-facing little explorer, always facing the camera.
+ var x=originX,y=Math.min(viewH-92,originY+TH*1.8);
+ ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x,y+20,9,3,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#263e69';ctx.fillRect(x-7,y+3,6,14);ctx.fillRect(x+1,y+3,6,14);
+ ctx.fillStyle='#2773b9';ctx.fillRect(x-9,y-9,18,15);
+ ctx.fillStyle='#efc49a';ctx.fillRect(x-7,y-22,14,13);
+ ctx.fillStyle='#513b2e';ctx.fillRect(x-8,y-24,16,5);
+ ctx.fillStyle='#182536';ctx.fillRect(x-4,y-17,2,2);ctx.fillRect(x+3,y-17,2,2);
+}
+function draw(){
+ var w=canvas.width,h=canvas.height;
+ ctx.fillStyle='#83c7e0';ctx.fillRect(0,0,w,h);
+ // distant mountain silhouettes
+ ctx.fillStyle='#7899a0';ctx.beginPath();ctx.moveTo(0,originY+7);
+ for(var i=0;i<=w;i+=18)ctx.lineTo(i,originY-24-Math.sin(i*.035)*18-Math.cos(i*.071)*9);
+ ctx.lineTo(w,originY+30);ctx.lineTo(0,originY+30);ctx.closePath();ctx.fill();
+ var minX=Math.max(0,player.x-7),maxX=Math.min(worldSize-1,player.x+7);
+ var minY=Math.max(0,player.y-8),maxY=Math.min(worldSize-1,player.y+8);
+ var list=[],x,y,typ,z,p,k,stack;
+ for(y=minY;y<=maxY;y++)for(x=minX;x<=maxX;x++)list.push({x:x,y:y,d:x+y});
+ list.sort(function(a,b){return a.d-b.d;});
+ for(var j=0;j<list.length;j++){
+  x=list[j].x;y=list[j].y;typ=terrain[y][x];z=heightMap[y][x];p=project(x,y,z);
+  var fill='#65b84c';
+  if(typ==='water')fill='#329bc8';
+  else if(typ==='sand')fill='#d6c17b';
+  else if(typ==='mountain')fill=z>=3?'#e2e9ec':(z===2?'#888f98':'#737d84');
+  else if(typ==='flower')fill='#70bd50';
+  diamond({x:p.x,y:p.y+TH/2},fill,'rgba(20,50,35,.25)');
+  if(z>0){ctx.fillStyle=z>=3?'#8e969e':'#68737c';ctx.fillRect(p.x-2,p.y+TH/2,4,z*BH);}
+  k=x+','+y;
+  if(blocks[k]){stack=blocks[k];for(var b=0;b<stack.length;b++)cube(x,y,z+b,stack[b]);}
+ }
+ for(var t=0;t<trees.length;t++){
+  var tr=trees[t];if(tr.x>=minX&&tr.x<=maxX&&tr.y>=minY&&tr.y<=maxY&&Math.abs(tr.x-player.x)+Math.abs(tr.y-player.y)<12)drawTree(tr.x,tr.y);
+ }
+ drawPlayer();
+}
+function say(s){status.innerHTML=s;}
 function move(d){
- if(d==='up')cursor.y--;
- if(d==='down')cursor.y++;
- if(d==='left')cursor.x--;
- if(d==='right')cursor.x++;
- draw();
+ var nx=player.x,ny=player.y;
+ if(d==='up')ny--;if(d==='down')ny++;if(d==='left')nx--;if(d==='right')nx++;
+ nx=Math.max(1,Math.min(worldSize-2,nx));ny=Math.max(1,Math.min(worldSize-2,ny));
+ if(terrain[ny][nx]==='water'){say('River or lake ahead — move around it.');return;}
+ if(heightMap[ny][nx]>2){say('Steep mountain! Find another path.');return;}
+ player.x=nx;player.y=ny;draw();
+}
+function target(){return {x:player.x,y:player.y+1};}
+function add(){
+ var t=target(),k=t.x+','+t.y;
+ if(terrain[t.y][t.x]==='water'){say('You cannot build in deep water.');return;}
+ if(!blocks[k])blocks[k]=[];
+ if(blocks[k].length>=5){say('This block stack is full.');return;}
+ blocks[k].push(colorIndex);draw();say(names[colorIndex]+' block added.');
+}
+function change(){
+ colorIndex=(colorIndex+1)%colors.length;
+ var t=target(),k=t.x+','+t.y;
+ if(blocks[k]&&blocks[k].length){blocks[k][blocks[k].length-1]=colorIndex;draw();}
+ say('Selected block colour: '+names[colorIndex]+'.');
+}
+function remove(){
+ var t=target(),k=t.x+','+t.y;
+ if(blocks[k]&&blocks[k].length){blocks[k].pop();if(!blocks[k].length)delete blocks[k];draw();say('Block removed.');}
+ else say('No placed block in front of you.');
 }
 function save(){
- try{localStorage.setItem('mini3DBlockWorld',JSON.stringify({world:world,cursor:cursor,selectedColor:selectedColor}));dirty=false;say('World saved on this phone!');}
- catch(e){say('This browser could not save. Keep playing while this page stays open.');}
+ try{localStorage.setItem('mini3DWorld72',JSON.stringify({player:player,blocks:blocks,colorIndex:colorIndex}));say('World saved on this phone!');}
+ catch(e){say('Saving is unavailable in this browser.');}
 }
 function load(){
+ try{var s=JSON.parse(localStorage.getItem('mini3DWorld72')||'null');if(s){player=s.player||player;blocks=s.blocks||{};colorIndex=s.colorIndex||0;say('Welcome back! Your world loaded.');return;}}
+ catch(e){}
+ say('Explore the mountains, forests, rivers and lakes!');
+}
+function fullscreen(){
+ var el=document.getElementById('game');
  try{
-  var raw=localStorage.getItem('mini3DBlockWorld');
-  if(raw){var data=JSON.parse(raw);if(data&&data.world){world=data.world;cursor=data.cursor||cursor;selectedColor=data.selectedColor||0;say('Your saved world loaded.');return;}}
+  var fn=el.requestFullscreen||el.mozRequestFullScreen||el.webkitRequestFullscreen;
+  if(fn)fn.call(el);
  }catch(e){}
- world={};say('New endless world. Add blocks anywhere!');
 }
-function reset(){
- if(window.confirm('Start a new world? Your saved world will be replaced when you save.')){
-  world={};cursor={x:0,y:0};selectedColor=0;dirty=true;draw();say('New world ready. Unlimited blocks!');
- }
-}
-document.getElementById('add').addEventListener('click',addBlock,false);
-document.getElementById('color').addEventListener('click',changeColor,false);
-document.getElementById('remove').addEventListener('click',removeBlock,false);
-document.getElementById('act').addEventListener('click',addBlock,false);
+var pad=document.querySelectorAll('[data-move]');
+for(var i=0;i<pad.length;i++)pad[i].addEventListener('click',(function(b){return function(){move(b.getAttribute('data-move'));};})(pad[i]),false);
+document.getElementById('add').addEventListener('click',add,false);
+document.getElementById('color').addEventListener('click',change,false);
+document.getElementById('remove').addEventListener('click',remove,false);
 document.getElementById('save').addEventListener('click',save,false);
-document.getElementById('reset').addEventListener('click',reset,false);
-var moves=document.querySelectorAll('[data-move]');
-for(var i=0;i<moves.length;i++)moves[i].addEventListener('click',(function(b){return function(){move(b.getAttribute('data-move'));};})(moves[i]),false);
-canvas.addEventListener('click',function(e){
- var r=canvas.getBoundingClientRect();
- var sx=(e.clientX-r.left)*canvas.width/r.width;
- var sy=(e.clientY-r.top)*canvas.height/r.height;
- var best=999999,bx=cursor.x,by=cursor.y;
- for(var yy=cursor.y-4;yy<=cursor.y+4;yy++)for(var xx=cursor.x-4;xx<=cursor.x+4;xx++){
-  var p=project(xx,yy),dx=sx-p.x,dy=sy-(p.y-(getStack(xx,yy).length-1)*BH+TH/2);
-  var dist=dx*dx+dy*dy*2;
-  if(dist<best){best=dist;bx=xx;by=yy;}
- }
- cursor={x:bx,y:by};draw();
-},false);
+document.getElementById('fs').addEventListener('click',fullscreen,false);
 document.addEventListener('keydown',function(e){
  var k=e.key||'',code=e.keyCode||0,d=null;
  if(k==='2'||code===50||k==='ArrowUp'||code===38)d='up';
@@ -166,12 +194,12 @@ document.addEventListener('keydown',function(e){
  else if(k==='4'||code===52||k==='ArrowLeft'||code===37)d='left';
  else if(k==='6'||code===54||k==='ArrowRight'||code===39)d='right';
  if(d){if(e.preventDefault)e.preventDefault();move(d);return;}
- if(k==='5'||code===53){if(e.preventDefault)e.preventDefault();addBlock();return;}
- if(k==='1'||code===49){if(e.preventDefault)e.preventDefault();changeColor();return;}
- if(k==='0'||code===48){if(e.preventDefault)e.preventDefault();removeBlock();return;}
- if(k==='s'||k==='S'){save();}
+ if(k==='5'||code===53){if(e.preventDefault)e.preventDefault();add();return;}
+ if(k==='1'||code===49){if(e.preventDefault)e.preventDefault();change();return;}
+ if(k==='0'||code===48){if(e.preventDefault)e.preventDefault();remove();return;}
 },false);
-load();draw();
+window.addEventListener('resize',function(){resize();draw();},false);
+buildWorld();resize();load();draw();
 })();
 </script>
 </body>
