@@ -1,0 +1,13 @@
+{
+  "name": "Payback",
+  "description": "Shoot the invaders before they reach you.",
+  "version": "1.0",
+  "launch_path": "/index.html",
+  "developer": {
+    "name": "Me"
+  },
+  "icons": {},
+  "default_locale": "en",
+  "permissions": {},
+  "orientation": "portrait"
+}
