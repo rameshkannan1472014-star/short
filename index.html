@@ -1,12 +1,274 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <title>Mini Subway Surfers</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1">
+<title>Payback</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; width: 240px; height: 320px; }
+</style>
 </head>
 <body>
-  <canvas id="gameCanvas" width="800" height="400"></canvas>
-  <script src="script.js"></script>
+<canvas id="c" width="240" height="320"></canvas>
+<script>
+const c = document.getElementById('c');
+const g = c.getContext('2d');
+const W = 240, H = 320;
+
+let state = 'title';   // title | play | over
+let score = 0, lives = 3, level = 1, tick = 0;
+let player, bullets, enemyBullets, enemies, particles;
+let enemyDir = 1, enemySpeed = 0.3;
+const keys = { left: false, right: false, fire: false };
+
+function reset() {
+  player = { x: W / 2 - 8, y: H - 26, w: 16, h: 10, cool: 0 };
+  bullets = [];
+  enemyBullets = [];
+  particles = [];
+  score = 0;
+  lives = 3;
+  level = 1;
+  tick = 0;
+  state = 'play';
+  spawnWave();
+}
+
+function spawnWave() {
+  enemies = [];
+  const cols = 6;
+  const rows = 2 + Math.min(level - 1, 2);
+  for (let r = 0; r < rows; r++) {
+    for (let i = 0; i < cols; i++) {
+      enemies.push({
+        x: 14 + i * 34,
+        y: 24 + r * 22,
+        w: 14,
+        h: 12,
+        alive: true,
+        type: r % 3
+      });
+    }
+  }
+  enemyDir = 1;
+  enemySpeed = 0.25 + level * 0.1;
+}
+
+function fire() {
+  if (player.cool > 0) return;
+  bullets.push({ x: player.x + 7, y: player.y - 4 });
+  player.cool = 10;
+}
+
+function burst(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 3,
+      vy: (Math.random() - 0.5) * 3,
+      life: 14,
+      color
+    });
+  }
+}
+
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+         a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function loseLife() {
+  lives--;
+  burst(player.x + 8, player.y, '#f44');
+  if (lives <= 0) state = 'over';
+}
+
+function update() {
+  if (state !== 'play') return;
+  tick++;
+
+  // Player movement
+  if (keys.left)  player.x -= 3;
+  if (keys.right) player.x += 3;
+  player.x = Math.max(0, Math.min(W - player.w, player.x));
+
+  if (player.cool > 0) player.cool--;
+  if (keys.fire) fire();
+
+  // Player bullets
+  bullets.forEach(b => b.y -= 5);
+  bullets = bullets.filter(b => b.y > -8);
+
+  // Formation movement
+  const alive = enemies.filter(e => e.alive);
+  let hitEdge = false;
+  alive.forEach(e => {
+    e.x += enemyDir * enemySpeed;
+    if (e.x < 4 || e.x > W - e.w - 4) hitEdge = true;
+  });
+  if (hitEdge) {
+    enemyDir *= -1;
+    alive.forEach(e => e.y += 6);
+  }
+
+  // Enemies fire
+  const fireEvery = Math.max(18, 56 - level * 8);
+  if (tick % fireEvery === 0 && alive.length > 0) {
+    const s = alive[Math.floor(Math.random() * alive.length)];
+    enemyBullets.push({ x: s.x + 6, y: s.y + 12 });
+  }
+  enemyBullets.forEach(b => b.y += 2 + level * 0.3);
+
+  // Player bullets hit enemies
+  bullets.forEach(b => {
+    for (const e of enemies) {
+      if (e.alive && overlap({ x: b.x, y: b.y, w: 2, h: 6 }, e)) {
+        e.alive = false;
+        b.y = -99;
+        score += 10 * level;
+        burst(e.x + 7, e.y + 6, '#ff0');
+        break;
+      }
+    }
+  });
+  bullets = bullets.filter(b => b.y > -50);
+
+  // Enemy bullets hit player
+  enemyBullets.forEach(b => {
+    if (overlap({ x: b.x, y: b.y, w: 2, h: 6 }, player)) {
+      b.y = H + 99;
+      loseLife();
+    }
+  });
+  enemyBullets = enemyBullets.filter(b => b.y < H);
+
+  // Enemies reach the player's row
+  if (alive.some(e => e.alive && e.y + e.h >= player.y - 4)) {
+    enemies.forEach(e => {
+      if (e.y + e.h >= player.y - 4) e.alive = false;
+    });
+    loseLife();
+  }
+
+  // Wave cleared
+  if (state === 'play' && enemies.every(e => !e.alive)) {
+    level++;
+    score += 50;
+    spawnWave();
+  }
+
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; });
+  particles = particles.filter(p => p.life > 0);
+}
+
+function drawShip(x, y, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x + 8, y);
+  g.lineTo(x + 16, y + 10);
+  g.lineTo(x, y + 10);
+  g.closePath();
+  g.fill();
+}
+
+function drawEnemy(e) {
+  const colors = ['#0f0', '#0ff', '#f0f'];
+  g.fillStyle = colors[e.type];
+  g.fillRect(e.x, e.y, e.w, e.h);
+  g.fillStyle = '#000';
+  g.fillRect(e.x + 3, e.y + 4, 3, 3);
+  g.fillRect(e.x + 8, e.y + 4, 3, 3);
+}
+
+function drawText(text, y, size, color) {
+  g.fillStyle = color || '#fff';
+  g.font = size + 'px monospace';
+  g.textAlign = 'center';
+  g.fillText(text, W / 2, y);
+}
+
+function draw() {
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+
+  if (state === 'title') {
+    drawText('PAYBACK', 120, 26, '#f44');
+    drawText('Shoot the invaders', 150, 11);
+    drawText('LEFT/RIGHT: move', 185, 10, '#aaa');
+    drawText('ENTER / 5: fire', 200, 10, '#aaa');
+    drawText('Press ENTER to start', 250, 12, '#ff0');
+    return;
+  }
+
+  if (state === 'over') {
+    drawText('GAME OVER', 130, 22, '#f44');
+    drawText('Score: ' + score, 165, 14);
+    drawText('Level: ' + level, 185, 12, '#aaa');
+    drawText('Press ENTER to retry', 250, 12, '#ff0');
+    return;
+  }
+
+  // Enemies
+  enemies.forEach(e => { if (e.alive) drawEnemy(e); });
+
+  // Enemy bullets
+  g.fillStyle = '#f80';
+  enemyBullets.forEach(b => g.fillRect(b.x, b.y, 2, 6));
+
+  // Player bullets
+  g.fillStyle = '#fff';
+  bullets.forEach(b => g.fillRect(b.x, b.y, 2, 6));
+
+  // Player
+  drawShip(player.x, player.y, '#0af');
+
+  // Particles
+  particles.forEach(p => {
+    g.fillStyle = p.color;
+    g.fillRect(p.x, p.y, 2, 2);
+  });
+
+  // HUD
+  g.fillStyle = '#fff';
+  g.font = '10px monospace';
+  g.textAlign = 'left';
+  g.fillText('SCORE ' + score, 4, 12);
+  g.textAlign = 'right';
+  g.fillText('LV ' + level, W - 4, 12);
+  g.textAlign = 'left';
+  g.fillStyle = '#f44';
+  g.fillText('LIVES ' + lives, 4, H - 4);
+}
+
+// Keypad controls (KaiOS uses arrow keys, Enter as OK, and digit keys)
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft')  keys.left = true;
+  if (k === 'ArrowRight') keys.right = true;
+  if (k === 'Enter' || k === '5') {
+    if (state !== 'play') reset();
+    else keys.fire = true;
+  }
+  if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === '5') {
+    e.preventDefault();
+  }
+});
+
+document.addEventListener('keyup', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft')  keys.left = false;
+  if (k === 'ArrowRight') keys.right = false;
+  if (k === 'Enter' || k === '5') keys.fire = false;
+});
+
+// Low-frequency loop to keep CPU and battery use low on a 512MB device
+setInterval(() => {
+  update();
+  draw();
+}, 40);
+
+draw();
+</script>
 </body>
 </html>
