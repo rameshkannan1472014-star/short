@@ -126,7 +126,7 @@ function draw(){
   else if(typ==='sand')fill='#d6c17b';
   else if(typ==='mountain')fill=z>=3?'#e2e9ec':(z===2?'#888f98':'#737d84');
   else if(typ==='flower')fill='#70bd50';
-  diamond({x:p.x,y:p.y+TH/2},fill,'rgba(20,50,35,.25)');
+  diamond(p,fill,'rgba(20,50,35,.25)');
   if(z>0){ctx.fillStyle=z>=3?'#8e969e':'#68737c';ctx.fillRect(p.x-2,p.y+TH/2,4,z*BH);}
   k=x+','+y;
   if(blocks[k]){stack=blocks[k];for(var b=0;b<stack.length;b++)cube(x,y,z+b,stack[b]);}
@@ -150,7 +150,7 @@ function add(){
  var t=target(),k=t.x+','+t.y;
  if(terrain[t.y][t.x]==='water'){say('You cannot build in deep water.');return;}
  if(!blocks[k])blocks[k]=[];
- if(blocks[k].length>=5){say('This block stack is full.');return;}
+
  blocks[k].push(colorIndex);draw();say(names[colorIndex]+' block added.');
 }
 function change(){
