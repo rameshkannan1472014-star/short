@@ -104,13 +104,13 @@ function keyHandler(e){
   if(running){paused=!paused;msg.innerHTML=paused?'Paused — press 5 to continue':'Go!';}
   if(e.preventDefault)e.preventDefault();return;
  }
- if(k==='Enter'||code===13||k==='SoftRight'||code===0){
+ if(k==='Enter'||code===13||k==='SoftRight'){
   if(!running){start();if(e.preventDefault)e.preventDefault();}
  }
 }
 document.getElementById('start').addEventListener('click',start,false);
 document.addEventListener('keydown',keyHandler,false);
-document.addEventListener('keypress',keyHandler,false);
+
 draw();
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js').then(function(){msg.innerHTML='Ready. Game can be cached for offline play.';}).catch(function(){});
