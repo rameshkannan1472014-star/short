@@ -67,7 +67,7 @@ function render(){
   var ground=hit?hit.type:'grass';
   var floorCol=colorFor(ground);
   var fog=Math.max(.42,1-(dist||maxD)/18);
-  var slice=w/columns+1,x0=col*slice;
+  var slice=w/columns+1,x0=col*w/columns;
   ctx.fillStyle=shade(floorCol,.65+.35*fog);ctx.fillRect(x0,horizon,slice,h-horizon);
   // Perspective ground fade bands.
   for(var band=0;band<5;band++){var yy=horizon+(h-horizon)*band/5;ctx.fillStyle=band%2?'rgba(20,50,25,.025)':'rgba(255,255,255,.025)';ctx.fillRect(x0,yy,slice,(h-horizon)/5+1);}
