@@ -1,4 +1,4 @@
-var CACHE_NAME='short-games-kaios-v1';
+var CACHE_NAME='short-games-kaios-v2';
 var FILES=['./games.html','./snake_mini_offline.html','./mini_block_builder_offline.html'];
 self.addEventListener('install',function(event){
  event.waitUntil(caches.open(CACHE_NAME).then(function(cache){return cache.addAll(FILES);}).then(function(){return self.skipWaiting();}));
