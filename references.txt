@@ -1,0 +1,7 @@
+Reference List:
+
+1. Transactional Spring MyBatis Not Working - https://stackoverflow.com/questions/28877857/transactional-spring-mybatis-not-working
+2. PostgreSQL Backfill Data If Doesn't Exist For a Start Period - https://stackoverflow.com/questions/78102526/postgressql-backfill-data-if-doesnt-exist-for-a-start-period
+3. Filtering Out Null Keys in JSON Output Using Apache AGE Cypher Query with JSON - https://stackoverflow.com/questions/79781144/filtering-out-null-keys-in-json-output-using-apache-age-cypher-query-with-json-o
+4. PostgreSQL Ignore Nulls in Window Functions - https://stackoverflow.com/questions/47719010/postgresql-ignore-nulls-in-window-functions
+5. Flask API Documentation (Python) - https://github.com/pallets/flask/blob/main/docs/api.rst
